@@ -1,34 +1,63 @@
 # slime scheduler
 
-discord bot for maplestory private server guilds (built for gumo on SlimeTale). schedules boss runs and training parties, tracks availability, keeps a price book, and does a few dumb games.
+a discord bot that gets maplestory guilds into the same run at the same time. post a boss run or a training party, people sign up with a button, and the bot handles the waitlist, the reminder and the time zones.
 
-single file (`bot.py`), python 3.12, discord.py. runs on one 256mb fly.io machine.
+built for gumo on SlimeTale. it works for any maplestory private server guild.
+
+![a zakum signup card next to the board of when people are free](docs/preview.png)
+
+the picture is an example with made-up players. on the left, 8 of 12 people have signed up for zakum. on the right, the board shows friday and saturday nights are when most people are free.
+
+## what happens to a run
+
+| step | what happens |
+|---|---|
+| 1. post it | `/expo` for a boss, `/grind` for a training party. pick a day and time, fill in a short form, and the card goes up. it's added to the server's events too. |
+| 2. people join | they press sign up and pick a class (training parties just have join). if it's full, they go on the waitlist and get pinged when a spot opens. |
+| 3. reminder | everyone signed up gets pinged 30 minutes before. |
+| 4. start | signups lock on their own. "post again" sets up the next one. |
+
+the **host** button on each card changes the time or size, adds or removes people, hands the run to someone else, locks it or cancels it. it can also cancel the run for you if too few people sign up.
 
 ## commands
 
-**runs**
-- `/expo` - post a boss run. optional day / time dropdowns, then a form for boss, time, size, min level, note. posts a signup card with class buttons, waitlist, reminder 30 min before, auto-lock at start, and a discord scheduled event.
-- `/grind` - same for training parties, single join button.
-- `/upcoming` - list scheduled runs.
-- `/recurring add|list|remove` - runs that post themselves (e.g. weekday zakum at 9pm, card goes up 6h before).
-- `/runs-channel set|clear` - (admin) force cards into specific channels.
-- host panel on each card: change time, lock, cancel, add someone, auto-cancel rule, post again.
+| runs | |
+|---|---|
+| `/expo` | post a boss run |
+| `/grind` | post a training party, up to 6 people |
+| `/upcoming` | see what's scheduled |
+| `/recurring add`, `list`, `remove` | runs that post themselves, like zakum every weekday at 9pm |
+| `/runs-channel add`, `remove`, `list` | for admins: keep run cards in their own channels, with no chat in between |
 
-**time**
-- `/tz` - set your timezone. required before posting; the bot asks the first time.
-- `/when fri 9pm` - paste a timestamp everyone sees in their own zone.
-- `/avail`, `/board` - weekly availability grid.
+| time | |
+|---|---|
+| `/tz` | set your time zone. the bot asks the first time you post. |
+| `/when fri 9pm` | share a time that everyone sees in their own zone |
+| `/avail` | say when you're usually free |
+| `/board` | see when the most people are free |
 
-**misc**
-- `/price add|lookup|recent|remove|board|merge` - shared price book.
-- `/roll [max]` - d(max).
-- `/sui [max]` - deathroll. roll 1-N, next person rolls 1-(your roll), whoever hits 1 loses.
+| prices and games | |
+|---|---|
+| `/price add` | log what something sold for |
+| `/price check` | see the low, typical and high price of an item |
+| `/price recent`, `board`, `remove`, `merge` | browse and tidy the price book |
+| `/roll` | roll a number, 1 to 100 unless you say otherwise |
+| `/sui` | deathroll: each roll sets the next person's limit, and whoever hits 1 wins |
 
-## how it stores things
+<details>
+<summary><b>for developers: running it, deploying it, where things are saved</b></summary>
 
-no database. signup state lives in the card embed itself (parsed back out on every click), so a restart loses nothing. small json files on the `/data` volume hold timezones, prices, tracked runs, and recurring schedules.
+the whole bot is one file, `bot.py`, on python 3.12 and discord.py.
 
-## running it
+**1. set up discord:** create an app and copy its bot token. no privileged intents are needed. install it with the scopes `bot` and `applications.commands`, and these permissions:
+
+| permission | what it's for |
+|---|---|
+| view channels, send messages, embed links, read message history | the cards and boards |
+| manage events | adding runs to the server's events |
+| manage messages | only for `/runs-channel`, to remove chat from those channels |
+
+**2. run it:**
 
 ```
 pip install -r requirements.txt
@@ -36,11 +65,15 @@ export DISCORD_TOKEN=... GUILD_ID=... DEFAULT_TZ=America/New_York
 python bot.py
 ```
 
-`GUILD_ID` makes slash commands sync instantly to one server. leave it unset for global (takes up to an hour).
+| setting | what it does |
+|---|---|
+| `DISCORD_TOKEN` | the bot token. the only one you need. |
+| `GUILD_ID` | your server's id, so commands show up there right away. without it they're added to every server, which can take up to an hour. |
+| `DEFAULT_TZ` | the time zone for anyone who hasn't set `/tz` |
+| `BOARD_CHANNEL_ID` | optional: the channel for the availability board |
+| `PRICE_CHANNEL_ID` | optional: the channel for the price board. uses the board channel if it's not set. |
 
-discord side: create an app, bot token, no privileged intents needed. install with scopes `applications.commands` + `bot`, permissions: send messages, embed links, read message history, manage events.
-
-## deploying (fly.io)
+**3. deploy it on fly.io:** it runs on one 256mb machine. change `app` in `fly.toml` to a name of your own first.
 
 ```
 fly launch --no-deploy --copy-config
@@ -49,8 +82,10 @@ fly deploy
 fly scale count 1
 ```
 
-the `/data` volume in `fly.toml` persists the json files across deploys.
+**where things are saved:** there's no database. signups are kept in the card itself, so a restart loses nothing. time zones, last picked classes, prices, tracked runs, recurring runs and channel settings are small json files on the `/data` volume, which stay put between deploys.
 
-## layout of bot.py
+</details>
 
-roughly top to bottom: config → timezone store → signup card parsing/rebuild → class pick / host panel views → expo & grind modals and the day/time pre-pick → availability board → price book → tracking (reminders, auto-cancel, auto-lock) → recurring → roll / sui → `on_ready`.
+## credits
+
+built by [dizno](https://github.com/dizn0).
